@@ -25,13 +25,11 @@ final class SettingsViewController: UIViewController {
     init(
         categoryUseCase: CategoryUseCaseProtocol,
         expenseUseCase: ExpenseUseCaseProtocol,
-        predictionUseCase: PredictionUseCaseProtocol,
         categoryPredictor: CategoryPredictor
     ) {
         self.viewModel = SettingsViewModel(
             categoryUseCase: categoryUseCase,
             expenseUseCase: expenseUseCase,
-            predictionUseCase: predictionUseCase,
             categoryPredictor: categoryPredictor
         )
         super.init(nibName: nil, bundle: nil)
@@ -130,7 +128,7 @@ private extension SettingsViewController {
     }
 
     func setupResetRow() {
-        resetRowView.configure(iconName: "trash", title: "전체 초기화", subtitle: "모든 소비 기록과 예측이 삭제돼요")
+        resetRowView.configure(iconName: "trash", title: "전체 초기화", subtitle: "모든 소비 기록과 학습 데이터가 삭제돼요")
         resetRowView.onTap = { [weak self] in
             self?.showResetConfirmAlert()
         }
@@ -151,7 +149,7 @@ private extension SettingsViewController {
     func showResetConfirmAlert() {
         let alert = UIAlertController(
             title: "전체 초기화",
-            message: "모든 소비 기록, 카테고리 설정,\n예측이 초기화돼요.\n이 작업은 되돌릴 수 없어요.",
+            message: "모든 소비 기록, 카테고리 설정,\n카테고리 학습 데이터가 초기화돼요.\n이 작업은 되돌릴 수 없어요.",
             preferredStyle: .alert
         )
         alert.addAction(UIAlertAction(title: "취소", style: .cancel))

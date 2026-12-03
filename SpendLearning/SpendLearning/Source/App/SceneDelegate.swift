@@ -7,7 +7,6 @@
 
 import UIKit
 import SwiftData
-import SwiftUI
 
 class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
@@ -22,16 +21,19 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 
     private func makeTabBarController() -> UITabBarController {
+        let schema = Schema(versionedSchema: SpendLearningSchemaV2.self)
         let container: ModelContainer
         do {
-            container = try ModelContainer(for: ExpenseModel.self, CategoryModel.self, PredictionModel.self)
+            container = try ModelContainer(
+                for: schema,
+                migrationPlan: SpendLearningMigrationPlan.self
+            )
         } catch {
-            // SwiftData 마이그레이션 실패 시 메모리 전용 스토어로 폴백한다.
-            // 이 경로를 타면 기존에 저장된 사용자 데이터(지출/카테고리/예측 모델)가 이번 실행에서 보이지 않는다.
-            // 스키마 변경 후 이 로그가 찍히면 VersionedSchema/SchemaMigrationPlan 도입을 검토할 것.
+            // SwiftData 마이그레이션 실패 시 메모리 전용 스토어로 폴백
+            // 스키마 변경 후 이 로그가 찍히면 SpendLearningSchema의 버전 정의와 MigrationPlan 단계를 확인
             print("⚠️ ModelContainer 생성 실패, 메모리 전용으로 폴백: \(error)")
             container = try! ModelContainer(
-                for: ExpenseModel.self, CategoryModel.self, PredictionModel.self,
+                for: schema,
                 configurations: ModelConfiguration(isStoredInMemoryOnly: true)
             )
         }
@@ -44,44 +46,24 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         let expenseRepository = SwiftDataExpenseRepository(modelContext: modelContext, categoryRepository: categoryRepository)
         let expenseUseCase = ExpenseUseCase(repository: expenseRepository)
 
-        let homeViewModel = HomeViewModel(expenseUseCase: expenseUseCase)
-        let homeViewController = HomeViewController(viewModel: homeViewModel, categoryUseCase: categoryUseCase)
-        homeViewController.tabBarItem = UITabBarItem(
-            title: "홈",
-            image: UIImage(systemName: "house"),
-            selectedImage: UIImage(systemName: "house.fill")
-        )
-
+        // 소비 탭(추천/학습)과 설정 탭(초기화)이 같은 모델 사본을 쓰도록 하나의 인스턴스를 공유한다.
         let categoryPredictor = CategoryPredictor()
-        let voiceExpenseViewModel = VoiceExpenseViewModel(
-            categoryUseCase: categoryUseCase,
-            categoryPredictor: categoryPredictor
-        )
-        let voiceExpenseViewController = VoiceExpenseViewController(
-            viewModel: voiceExpenseViewModel,
-            expenseUseCase: expenseUseCase,
-            categoryUseCase: categoryUseCase,
-            categoryPredictor: categoryPredictor
-        )
-        voiceExpenseViewController.tabBarItem = UITabBarItem(
-            title: "음성추가",
-            image: UIImage(systemName: "microphone"),
-            selectedImage: UIImage(systemName: "microphone.fill")
-        )
 
-        let predictionUseCase = PredictionUseCase(repository: SwiftDataPredictionRepository(modelContext: modelContext, expenseRepository: expenseRepository), expenseRepository: expenseRepository)
-        let predictionViewModel = PredictionViewModel(expenseUseCase: expenseUseCase, predictionUseCase: predictionUseCase)
-        let predictionViewController = UIHostingController(rootView: PredictionView(viewModel: predictionViewModel))
-        predictionViewController.tabBarItem = UITabBarItem(
-            title: "예측",
-            image: UIImage(systemName: "brain"),
-            selectedImage: UIImage(systemName: "brain.fill")
+        let homeViewModel = HomeViewModel(expenseUseCase: expenseUseCase)
+        let homeViewController = HomeViewController(
+            viewModel: homeViewModel,
+            categoryUseCase: categoryUseCase,
+            categoryPredictor: categoryPredictor
+        )
+        homeViewController.tabBarItem = UITabBarItem(
+            title: "소비",
+            image: UIImage(systemName: "wonsign.circle"),
+            selectedImage: UIImage(systemName: "wonsign.circle.fill")
         )
 
         let settingsViewController = SettingsViewController(
             categoryUseCase: categoryUseCase,
             expenseUseCase: expenseUseCase,
-            predictionUseCase: predictionUseCase,
             categoryPredictor: categoryPredictor
         )
         settingsViewController.tabBarItem = UITabBarItem(
@@ -91,7 +73,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         )
 
         let tabBar = UITabBarController()
-        tabBar.viewControllers = [homeViewController, voiceExpenseViewController, predictionViewController, settingsViewController]
+        tabBar.viewControllers = [homeViewController, settingsViewController]
         tabBar.tabBar.tintColor = .DesignSystem.accent
 
         return tabBar
