@@ -20,7 +20,6 @@ struct SettingsViewModelTests {
         let sut = SettingsViewModel(
             categoryUseCase: stub,
             expenseUseCase: StubExpenseUseCaseForSettings(),
-            predictionUseCase: StubPredictionUseCaseForSettings(),
             categoryPredictor: CategoryPredictor()
         )
 
@@ -36,7 +35,6 @@ struct SettingsViewModelTests {
         let sut = SettingsViewModel(
             categoryUseCase: stub,
             expenseUseCase: StubExpenseUseCaseForSettings(),
-            predictionUseCase: StubPredictionUseCaseForSettings(),
             categoryPredictor: CategoryPredictor()
         )
         stub.stubbedCategories = [Category(name: "카페", emoji: "☕️")]
@@ -55,7 +53,6 @@ struct SettingsViewModelTests {
         let sut = SettingsViewModel(
             categoryUseCase: stub,
             expenseUseCase: StubExpenseUseCaseForSettings(),
-            predictionUseCase: StubPredictionUseCaseForSettings(),
             categoryPredictor: CategoryPredictor()
         )
 
@@ -72,7 +69,6 @@ struct SettingsViewModelTests {
         let sut = SettingsViewModel(
             categoryUseCase: stub,
             expenseUseCase: StubExpenseUseCaseForSettings(),
-            predictionUseCase: StubPredictionUseCaseForSettings(),
             categoryPredictor: CategoryPredictor()
         )
         await sut.loadCategories()
@@ -89,7 +85,6 @@ struct SettingsViewModelTests {
         let sut = SettingsViewModel(
             categoryUseCase: stub,
             expenseUseCase: StubExpenseUseCaseForSettings(),
-            predictionUseCase: StubPredictionUseCaseForSettings(),
             categoryPredictor: CategoryPredictor()
         )
         stub.stubbedCategories = [
@@ -111,7 +106,6 @@ struct SettingsViewModelTests {
         let sut = SettingsViewModel(
             categoryUseCase: stub,
             expenseUseCase: StubExpenseUseCaseForSettings(),
-            predictionUseCase: StubPredictionUseCaseForSettings(),
             categoryPredictor: CategoryPredictor()
         )
 
@@ -128,7 +122,6 @@ struct SettingsViewModelTests {
         let sut = SettingsViewModel(
             categoryUseCase: stub,
             expenseUseCase: StubExpenseUseCaseForSettings(),
-            predictionUseCase: StubPredictionUseCaseForSettings(),
             categoryPredictor: CategoryPredictor()
         )
 
@@ -145,7 +138,6 @@ struct SettingsViewModelTests {
         let sut = SettingsViewModel(
             categoryUseCase: stub,
             expenseUseCase: StubExpenseUseCaseForSettings(),
-            predictionUseCase: StubPredictionUseCaseForSettings(),
             categoryPredictor: CategoryPredictor()
         )
         await sut.loadCategories()
@@ -200,12 +192,4 @@ final class StubExpenseUseCaseForSettings: ExpenseUseCaseProtocol {
     func add(_ expense: Expense) async {}
     func delete(_ expense: Expense) async {}
     func deleteAll() async {}
-}
-
-final class StubPredictionUseCaseForSettings: PredictionUseCaseProtocol {
-    func fetchCurrentModel() async -> PredictionModelMetadata? { nil }
-    func recalculate() async -> PredictionModelMetadata {
-        PredictionModelMetadata(id: "SP000000", dataCount: 0, createdAt: Date(), dailyPredictions: [:], categoryPredictions: [:])
-    }
-    func deleteModel() async {}
 }

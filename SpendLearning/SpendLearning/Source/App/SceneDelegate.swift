@@ -53,12 +53,9 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
         let categoryPredictor = CategoryPredictor()
 
-        let predictionUseCase = PredictionUseCase(repository: SwiftDataPredictionRepository(modelContext: modelContext, expenseRepository: expenseRepository), expenseRepository: expenseRepository)
-
         let settingsViewController = SettingsViewController(
             categoryUseCase: categoryUseCase,
             expenseUseCase: expenseUseCase,
-            predictionUseCase: predictionUseCase,
             categoryPredictor: categoryPredictor
         )
         settingsViewController.tabBarItem = UITabBarItem(
