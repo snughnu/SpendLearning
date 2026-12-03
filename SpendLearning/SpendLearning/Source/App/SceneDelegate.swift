@@ -21,16 +21,19 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 
     private func makeTabBarController() -> UITabBarController {
+        let schema = Schema(versionedSchema: SpendLearningSchemaV2.self)
         let container: ModelContainer
         do {
-            container = try ModelContainer(for: ExpenseModel.self, CategoryModel.self, PredictionModel.self)
+            container = try ModelContainer(
+                for: schema,
+                migrationPlan: SpendLearningMigrationPlan.self
+            )
         } catch {
-            // SwiftData 마이그레이션 실패 시 메모리 전용 스토어로 폴백한다.
-            // 이 경로를 타면 기존에 저장된 사용자 데이터(지출/카테고리/예측 모델)가 이번 실행에서 보이지 않는다.
-            // 스키마 변경 후 이 로그가 찍히면 VersionedSchema/SchemaMigrationPlan 도입을 검토할 것.
+            // SwiftData 마이그레이션 실패 시 메모리 전용 스토어로 폴백
+            // 스키마 변경 후 이 로그가 찍히면 SpendLearningSchema의 버전 정의와 MigrationPlan 단계를 확인
             print("⚠️ ModelContainer 생성 실패, 메모리 전용으로 폴백: \(error)")
             container = try! ModelContainer(
-                for: ExpenseModel.self, CategoryModel.self, PredictionModel.self,
+                for: schema,
                 configurations: ModelConfiguration(isStoredInMemoryOnly: true)
             )
         }
