@@ -46,15 +46,20 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         let expenseRepository = SwiftDataExpenseRepository(modelContext: modelContext, categoryRepository: categoryRepository)
         let expenseUseCase = ExpenseUseCase(repository: expenseRepository)
 
+        // 소비 탭(추천/학습)과 설정 탭(초기화)이 같은 모델 사본을 쓰도록 하나의 인스턴스를 공유한다.
+        let categoryPredictor = CategoryPredictor()
+
         let homeViewModel = HomeViewModel(expenseUseCase: expenseUseCase)
-        let homeViewController = HomeViewController(viewModel: homeViewModel, categoryUseCase: categoryUseCase)
+        let homeViewController = HomeViewController(
+            viewModel: homeViewModel,
+            categoryUseCase: categoryUseCase,
+            categoryPredictor: categoryPredictor
+        )
         homeViewController.tabBarItem = UITabBarItem(
             title: "소비",
             image: UIImage(systemName: "wonsign.circle"),
             selectedImage: UIImage(systemName: "wonsign.circle.fill")
         )
-
-        let categoryPredictor = CategoryPredictor()
 
         let settingsViewController = SettingsViewController(
             categoryUseCase: categoryUseCase,

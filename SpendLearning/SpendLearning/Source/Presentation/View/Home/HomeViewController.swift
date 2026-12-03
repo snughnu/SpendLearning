@@ -53,6 +53,7 @@ final class HomeViewController: UIViewController {
     // MARK: - Properties
     private let viewModel: HomeViewModel
     private let categoryUseCase: CategoryUseCaseProtocol
+    private let categoryPredictor: CategoryPredictor
     private var cancellables = Set<AnyCancellable>()
     private let expenseDateFormatter: DateFormatter = {
         let formatter = DateFormatter()
@@ -64,10 +65,12 @@ final class HomeViewController: UIViewController {
     // MARK: - Init
     init(
         viewModel: HomeViewModel,
-        categoryUseCase: CategoryUseCaseProtocol
+        categoryUseCase: CategoryUseCaseProtocol,
+        categoryPredictor: CategoryPredictor
     ) {
         self.viewModel = viewModel
         self.categoryUseCase = categoryUseCase
+        self.categoryPredictor = categoryPredictor
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -464,6 +467,7 @@ private extension HomeViewController {
             let newExpenseViewModel = NewExpenseViewModel(
                 expenseUseCase: viewModel.expenseUseCase,
                 categoryUseCase: categoryUseCase,
+                categoryPredictor: categoryPredictor,
                 date: viewModel.selectedDate,
                 editingExpense: expense,
                 prefillCategory: defaultCategory
