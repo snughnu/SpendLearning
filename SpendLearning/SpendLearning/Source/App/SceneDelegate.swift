@@ -49,9 +49,9 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         let homeViewModel = HomeViewModel(expenseUseCase: expenseUseCase)
         let homeViewController = HomeViewController(viewModel: homeViewModel, categoryUseCase: categoryUseCase)
         homeViewController.tabBarItem = UITabBarItem(
-            title: "홈",
-            image: UIImage(systemName: "house"),
-            selectedImage: UIImage(systemName: "house.fill")
+            title: "소비",
+            image: UIImage(systemName: "wonsign.circle"),
+            selectedImage: UIImage(systemName: "wonsign.circle.fill")
         )
 
         let categoryPredictor = CategoryPredictor()
