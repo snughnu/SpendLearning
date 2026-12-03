@@ -18,27 +18,27 @@ final class ExpenseInputViewController: UIViewController {
     )
     private let cardView = UIView()
 
-    private let categoryRow = UIView()
-    private let categoryEmojiLabel = UILabel()
-    private let categoryNameLabel = UILabel()
-    private let categoryChevronImageView = UIImageView()
-    private let categorySeparator = UIView()
+    private let memoFieldLabel = UILabel()
+    private let memoTextField = UITextField()
+    private let memoSeparator = UIView()
 
     private let amountFieldLabel = UILabel()
     private let amountTextField = UITextField()
     private let amountUnitLabel = UILabel()
     private let amountSeparator = UIView()
 
-    private let memoFieldLabel = UILabel()
-    private let memoTextField = UITextField()
+    private let categoryFieldLabel = UILabel()
+    private let categoryRow = UIView()
+    private let categoryEmojiLabel = UILabel()
+    private let categoryNameLabel = UILabel()
+    private let categoryChevronImageView = UIImageView()
+
+    private let guideLabel = UILabel()
 
     // MARK: - Properties
     private let viewModel: NewExpenseViewModel
     private var cancellables = Set<AnyCancellable>()
-
-    /// 저장이 성공적으로 끝난 직후 호출
-    /// 음성추가 흐름에서 CategoryPredictor.update를 트리거하는 용도로 사용
-    var onDidSave: (() -> Void)?
+    private var hasSetInitialFocus = false
 
     // MARK: - Init
     init(viewModel: NewExpenseViewModel) {
@@ -60,7 +60,9 @@ final class ExpenseInputViewController: UIViewController {
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
-        amountTextField.becomeFirstResponder()
+        guard !hasSetInitialFocus else { return }
+        hasSetInitialFocus = true
+        memoTextField.becomeFirstResponder()
     }
 }
 
@@ -70,7 +72,6 @@ private extension ExpenseInputViewController {
     @objc func didTapSave() {
         Task {
             await viewModel.didSaveExpense()
-            onDidSave?()
             dismiss(animated: true)
         }
     }
@@ -82,9 +83,8 @@ private extension ExpenseInputViewController {
     @objc func didTapCategoryRow() {
         let categorySelectVC = CategorySelectViewController(viewModel: viewModel)
         categorySelectVC.modalPresentationStyle = .fullScreen
-        categorySelectVC.onCategorySelected = { [weak self, weak categorySelectVC] in
+        categorySelectVC.onCategorySelected = { [weak categorySelectVC] in
             categorySelectVC?.dismiss(animated: true)
-            self?.updateCategoryDisplay()
         }
         present(categorySelectVC, animated: true)
     }
@@ -104,6 +104,12 @@ extension ExpenseInputViewController: UITextFieldDelegate {
         guard textField == memoTextField else { return }
         viewModel.didInputMemo(textField.text ?? "")
     }
+
+    func textFieldShouldReturn(_ textField: UITextField) -> Bool {
+        guard textField == memoTextField else { return true }
+        amountTextField.becomeFirstResponder()
+        return false
+    }
 }
 
 // MARK: - Helper
@@ -112,11 +118,12 @@ private extension ExpenseInputViewController {
     func setup() {
         setupNavigationBar()
         setupCardView()
-        setupCategoryRow()
-        setupAmountField()
         setupMemoField()
+        setupAmountField()
+        setupCategoryRow()
+        setupGuideLabel()
         setupConstraints()
-        updateCategoryDisplay()
+        updateCategoryDisplay(viewModel.selectedCategory, animated: false)
     }
 
     func setupNavigationBar() {
@@ -138,35 +145,27 @@ private extension ExpenseInputViewController {
         }
     }
 
-    func setupCategoryRow() {
-        categoryEmojiLabel.font = .systemFont(ofSize: 20)
+    func setupMemoField() {
+        configureFieldLabel(memoFieldLabel, text: "메모")
 
-        categoryNameLabel.font = .systemFont(ofSize: 16, weight: .semibold)
-        categoryNameLabel.textColor = .DesignSystem.primary
+        memoTextField.text = viewModel.initialMemo
+        memoTextField.placeholder = "메모를 남겨보세요"
+        memoTextField.font = .systemFont(ofSize: 16)
+        memoTextField.autocapitalizationType = .none
+        memoTextField.autocorrectionType = .no
+        memoTextField.returnKeyType = .next
+        memoTextField.delegate = self
 
-        categoryChevronImageView.image = UIImage(systemName: "chevron.right")
-        categoryChevronImageView.tintColor = .DesignSystem.subtitle
-        categoryChevronImageView.contentMode = .scaleAspectFit
+        memoSeparator.backgroundColor = .DesignSystem.separator
 
-        categoryRow.isUserInteractionEnabled = true
-        categoryRow.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(didTapCategoryRow)))
-
-        categorySeparator.backgroundColor = .DesignSystem.separator
-
-        [categoryEmojiLabel, categoryNameLabel, categoryChevronImageView].forEach {
-            $0.translatesAutoresizingMaskIntoConstraints = false
-            categoryRow.addSubview($0)
-        }
-        [categoryRow, categorySeparator].forEach {
+        [memoFieldLabel, memoTextField, memoSeparator].forEach {
             $0.translatesAutoresizingMaskIntoConstraints = false
             cardView.addSubview($0)
         }
     }
 
     func setupAmountField() {
-        amountFieldLabel.text = "금액"
-        amountFieldLabel.font = .systemFont(ofSize: 13, weight: .regular)
-        amountFieldLabel.textColor = .DesignSystem.subtitle
+        configureFieldLabel(amountFieldLabel, text: "금액")
 
         amountTextField.text = viewModel.initialAmount == 0 ? "" : viewModel.initialAmount.formatted()
         amountTextField.placeholder = "0"
@@ -187,22 +186,49 @@ private extension ExpenseInputViewController {
         }
     }
 
-    func setupMemoField() {
-        memoFieldLabel.text = "메모"
-        memoFieldLabel.font = .systemFont(ofSize: 13, weight: .regular)
-        memoFieldLabel.textColor = .DesignSystem.subtitle
+    func setupCategoryRow() {
+        configureFieldLabel(categoryFieldLabel, text: "카테고리")
 
-        memoTextField.text = viewModel.initialMemo
-        memoTextField.placeholder = "메모를 남겨보세요"
-        memoTextField.font = .systemFont(ofSize: 16)
-        memoTextField.autocapitalizationType = .none
-        memoTextField.autocorrectionType = .no
-        memoTextField.delegate = self
+        categoryEmojiLabel.font = .systemFont(ofSize: 20)
 
-        [memoFieldLabel, memoTextField].forEach {
+        categoryNameLabel.font = .systemFont(ofSize: 16, weight: .semibold)
+        categoryNameLabel.textColor = .DesignSystem.primary
+
+        categoryChevronImageView.image = UIImage(systemName: "chevron.right")
+        categoryChevronImageView.tintColor = .DesignSystem.subtitle
+        categoryChevronImageView.contentMode = .scaleAspectFit
+
+        categoryRow.isUserInteractionEnabled = true
+        categoryRow.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(didTapCategoryRow)))
+
+        [categoryEmojiLabel, categoryNameLabel, categoryChevronImageView].forEach {
+            $0.translatesAutoresizingMaskIntoConstraints = false
+            categoryRow.addSubview($0)
+        }
+        [categoryFieldLabel, categoryRow].forEach {
             $0.translatesAutoresizingMaskIntoConstraints = false
             cardView.addSubview($0)
         }
+    }
+
+    func setupGuideLabel() {
+        guideLabel.text = """
+        메모를 입력하면 카테고리가 자동으로 선택돼요.
+        저장할수록 더 정확해져요.
+        카테고리를 직접 고르면 자동 선택은 멈춰요.
+        """
+        guideLabel.font = .systemFont(ofSize: 13, weight: .regular)
+        guideLabel.textColor = .DesignSystem.subtitle
+        guideLabel.numberOfLines = 0
+
+        guideLabel.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(guideLabel)
+    }
+
+    func configureFieldLabel(_ label: UILabel, text: String) {
+        label.text = text
+        label.font = .systemFont(ofSize: 13, weight: .regular)
+        label.textColor = .DesignSystem.subtitle
     }
 
     func setupConstraints() {
@@ -215,28 +241,26 @@ private extension ExpenseInputViewController {
             cardView.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 20),
             cardView.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -20),
 
-            categoryRow.topAnchor.constraint(equalTo: cardView.topAnchor, constant: 16),
-            categoryRow.leadingAnchor.constraint(equalTo: cardView.leadingAnchor, constant: 16),
-            categoryRow.trailingAnchor.constraint(equalTo: cardView.trailingAnchor, constant: -16),
-            categoryRow.heightAnchor.constraint(equalToConstant: 28),
+            // 안내 문구
+            guideLabel.topAnchor.constraint(equalTo: cardView.bottomAnchor, constant: 12),
+            guideLabel.leadingAnchor.constraint(equalTo: cardView.leadingAnchor, constant: 16),
+            guideLabel.trailingAnchor.constraint(equalTo: cardView.trailingAnchor, constant: -16),
 
-            categoryEmojiLabel.leadingAnchor.constraint(equalTo: categoryRow.leadingAnchor),
-            categoryEmojiLabel.centerYAnchor.constraint(equalTo: categoryRow.centerYAnchor),
+            // 메모
+            memoFieldLabel.topAnchor.constraint(equalTo: cardView.topAnchor, constant: 16),
+            memoFieldLabel.leadingAnchor.constraint(equalTo: cardView.leadingAnchor, constant: 16),
 
-            categoryNameLabel.leadingAnchor.constraint(equalTo: categoryEmojiLabel.trailingAnchor, constant: 8),
-            categoryNameLabel.centerYAnchor.constraint(equalTo: categoryRow.centerYAnchor),
+            memoTextField.topAnchor.constraint(equalTo: memoFieldLabel.bottomAnchor, constant: 4),
+            memoTextField.leadingAnchor.constraint(equalTo: cardView.leadingAnchor, constant: 16),
+            memoTextField.trailingAnchor.constraint(equalTo: cardView.trailingAnchor, constant: -16),
 
-            categoryChevronImageView.trailingAnchor.constraint(equalTo: categoryRow.trailingAnchor),
-            categoryChevronImageView.centerYAnchor.constraint(equalTo: categoryRow.centerYAnchor),
-            categoryChevronImageView.widthAnchor.constraint(equalToConstant: 14),
-            categoryChevronImageView.heightAnchor.constraint(equalToConstant: 20),
+            memoSeparator.topAnchor.constraint(equalTo: memoTextField.bottomAnchor, constant: 16),
+            memoSeparator.leadingAnchor.constraint(equalTo: cardView.leadingAnchor, constant: 16),
+            memoSeparator.trailingAnchor.constraint(equalTo: cardView.trailingAnchor, constant: -16),
+            memoSeparator.heightAnchor.constraint(equalToConstant: 1),
 
-            categorySeparator.topAnchor.constraint(equalTo: categoryRow.bottomAnchor, constant: 16),
-            categorySeparator.leadingAnchor.constraint(equalTo: cardView.leadingAnchor, constant: 16),
-            categorySeparator.trailingAnchor.constraint(equalTo: cardView.trailingAnchor, constant: -16),
-            categorySeparator.heightAnchor.constraint(equalToConstant: 1),
-
-            amountFieldLabel.topAnchor.constraint(equalTo: categorySeparator.bottomAnchor, constant: 16),
+            // 금액
+            amountFieldLabel.topAnchor.constraint(equalTo: memoSeparator.bottomAnchor, constant: 16),
             amountFieldLabel.leadingAnchor.constraint(equalTo: cardView.leadingAnchor, constant: 16),
 
             amountTextField.topAnchor.constraint(equalTo: amountFieldLabel.bottomAnchor, constant: 4),
@@ -251,28 +275,55 @@ private extension ExpenseInputViewController {
             amountSeparator.trailingAnchor.constraint(equalTo: cardView.trailingAnchor, constant: -16),
             amountSeparator.heightAnchor.constraint(equalToConstant: 1),
 
-            memoFieldLabel.topAnchor.constraint(equalTo: amountSeparator.bottomAnchor, constant: 16),
-            memoFieldLabel.leadingAnchor.constraint(equalTo: cardView.leadingAnchor, constant: 16),
+            // 카테고리
+            categoryFieldLabel.topAnchor.constraint(equalTo: amountSeparator.bottomAnchor, constant: 16),
+            categoryFieldLabel.leadingAnchor.constraint(equalTo: cardView.leadingAnchor, constant: 16),
 
-            memoTextField.topAnchor.constraint(equalTo: memoFieldLabel.bottomAnchor, constant: 4),
-            memoTextField.leadingAnchor.constraint(equalTo: cardView.leadingAnchor, constant: 16),
-            memoTextField.trailingAnchor.constraint(equalTo: cardView.trailingAnchor, constant: -16),
-            memoTextField.bottomAnchor.constraint(equalTo: cardView.bottomAnchor, constant: -16),
+            categoryRow.topAnchor.constraint(equalTo: categoryFieldLabel.bottomAnchor, constant: 8),
+            categoryRow.leadingAnchor.constraint(equalTo: cardView.leadingAnchor, constant: 16),
+            categoryRow.trailingAnchor.constraint(equalTo: cardView.trailingAnchor, constant: -16),
+            categoryRow.heightAnchor.constraint(equalToConstant: 28),
+            categoryRow.bottomAnchor.constraint(equalTo: cardView.bottomAnchor, constant: -16),
+
+            categoryEmojiLabel.leadingAnchor.constraint(equalTo: categoryRow.leadingAnchor),
+            categoryEmojiLabel.centerYAnchor.constraint(equalTo: categoryRow.centerYAnchor),
+
+            categoryNameLabel.leadingAnchor.constraint(equalTo: categoryEmojiLabel.trailingAnchor, constant: 8),
+            categoryNameLabel.centerYAnchor.constraint(equalTo: categoryRow.centerYAnchor),
+
+            categoryChevronImageView.trailingAnchor.constraint(equalTo: categoryRow.trailingAnchor),
+            categoryChevronImageView.centerYAnchor.constraint(equalTo: categoryRow.centerYAnchor),
+            categoryChevronImageView.widthAnchor.constraint(equalToConstant: 14),
+            categoryChevronImageView.heightAnchor.constraint(equalToConstant: 20),
         ])
     }
 
     func bindSelectedCategory() {
         viewModel.$selectedCategory
+            .dropFirst()
+            .removeDuplicates { $0?.id == $1?.id }
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in
-                self?.updateCategoryDisplay()
+            .sink { [weak self] category in
+                self?.updateCategoryDisplay(category, animated: true)
             }
             .store(in: &cancellables)
     }
 
-    func updateCategoryDisplay() {
-        let category = viewModel.selectedCategory
-        categoryEmojiLabel.text = category?.emoji ?? "📦"
-        categoryNameLabel.text = category?.displayName ?? "기타"
+    func updateCategoryDisplay(_ category: Category?, animated: Bool) {
+        let apply = { [weak self] in
+            self?.categoryEmojiLabel.text = category?.emoji ?? "📦"
+            self?.categoryNameLabel.text = category?.displayName ?? "기타"
+        }
+        guard animated else {
+            apply()
+            return
+        }
+
+        UIView.transition(
+            with: categoryRow,
+            duration: 0.25,
+            options: .transitionCrossDissolve,
+            animations: apply
+        )
     }
 }
