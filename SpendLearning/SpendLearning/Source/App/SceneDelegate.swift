@@ -7,7 +7,6 @@
 
 import UIKit
 import SwiftData
-import SwiftUI
 
 class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
@@ -55,13 +54,6 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         let categoryPredictor = CategoryPredictor()
 
         let predictionUseCase = PredictionUseCase(repository: SwiftDataPredictionRepository(modelContext: modelContext, expenseRepository: expenseRepository), expenseRepository: expenseRepository)
-        let predictionViewModel = PredictionViewModel(expenseUseCase: expenseUseCase, predictionUseCase: predictionUseCase)
-        let predictionViewController = UIHostingController(rootView: PredictionView(viewModel: predictionViewModel))
-        predictionViewController.tabBarItem = UITabBarItem(
-            title: "예측",
-            image: UIImage(systemName: "brain"),
-            selectedImage: UIImage(systemName: "brain.fill")
-        )
 
         let settingsViewController = SettingsViewController(
             categoryUseCase: categoryUseCase,
@@ -76,7 +68,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         )
 
         let tabBar = UITabBarController()
-        tabBar.viewControllers = [homeViewController, predictionViewController, settingsViewController]
+        tabBar.viewControllers = [homeViewController, settingsViewController]
         tabBar.tabBar.tintColor = .DesignSystem.accent
 
         return tabBar
