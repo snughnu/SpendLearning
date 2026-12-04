@@ -20,12 +20,14 @@ struct KNNCategoryClassifier {
     /// 가장 가까운 이웃의 유사도가 이 값보다 낮으면 추천하지 않는다.
     let minimumSimilarity: Float
 
-    // TODO(Phase 2): 실기기 임베딩 분포를 보고 minimumSimilarity 기본값 조정
+    /// minimumSimilarity 0.8
+    /// NLContextualEmbedding(.korean) 기준 시드 500개 측정에서 약 83%의 메모에 추천하고
+    /// 추천했을 때 정확도는 약 62% (기준선 없음: 100% / 57.6%)
     init(
         k: Int = 3,
         userWeight: Float = 2.0,
         seedWeight: Float = 1.0,
-        minimumSimilarity: Float = 0.7
+        minimumSimilarity: Float = 0.8
     ) {
         self.k = max(1, k)
         self.userWeight = userWeight
