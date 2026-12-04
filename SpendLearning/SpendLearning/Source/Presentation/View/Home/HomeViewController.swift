@@ -459,10 +459,7 @@ private extension HomeViewController {
 
     func presentAddExpense(expense: Expense? = nil) {
         Task {
-            var defaultCategory: Category? = nil
-            if expense == nil {
-                defaultCategory = try? await categoryUseCase.fetchCategories().first { !$0.isDeletable }
-            }
+            let defaultCategory = expense == nil ? await viewModel.fetchDefaultCategory() : nil
 
             let newExpenseViewModel = NewExpenseViewModel(
                 expenseUseCase: viewModel.expenseUseCase,

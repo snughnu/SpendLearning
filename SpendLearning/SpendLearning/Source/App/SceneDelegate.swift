@@ -58,7 +58,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             await categorySuggestionUseCase.prepare()
         }
 
-        let homeViewModel = HomeViewModel(expenseUseCase: expenseUseCase)
+        let homeViewModel = HomeViewModel(expenseUseCase: expenseUseCase, categoryUseCase: categoryUseCase)
         let homeViewController = HomeViewController(
             viewModel: homeViewModel,
             categoryUseCase: categoryUseCase,
