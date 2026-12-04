@@ -19,16 +19,16 @@ final class SettingsViewModel {
     // MARK: - Private
     private let categoryUseCase: CategoryUseCaseProtocol
     private let expenseUseCase: ExpenseUseCaseProtocol
-    private let categoryPredictor: CategoryPredictor
+    private let categorySuggestionUseCase: CategorySuggestionUseCaseProtocol
 
     init(
         categoryUseCase: CategoryUseCaseProtocol,
         expenseUseCase: ExpenseUseCaseProtocol,
-        categoryPredictor: CategoryPredictor
+        categorySuggestionUseCase: CategorySuggestionUseCaseProtocol
     ) {
         self.categoryUseCase = categoryUseCase
         self.expenseUseCase = expenseUseCase
-        self.categoryPredictor = categoryPredictor
+        self.categorySuggestionUseCase = categorySuggestionUseCase
     }
 
     // MARK: - Input
@@ -94,8 +94,8 @@ final class SettingsViewModel {
 
     func resetAllData() async {
         await expenseUseCase.deleteAll()
-        categoryPredictor.resetToBundledModel()
         do {
+            try await categorySuggestionUseCase.resetLearning()
             try await categoryUseCase.resetToDefault()
             categories = (try? await categoryUseCase.fetchCategories()) ?? categories
         } catch {

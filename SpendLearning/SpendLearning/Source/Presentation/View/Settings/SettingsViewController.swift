@@ -25,12 +25,12 @@ final class SettingsViewController: UIViewController {
     init(
         categoryUseCase: CategoryUseCaseProtocol,
         expenseUseCase: ExpenseUseCaseProtocol,
-        categoryPredictor: CategoryPredictor
+        categorySuggestionUseCase: CategorySuggestionUseCaseProtocol
     ) {
         self.viewModel = SettingsViewModel(
             categoryUseCase: categoryUseCase,
             expenseUseCase: expenseUseCase,
-            categoryPredictor: categoryPredictor
+            categorySuggestionUseCase: categorySuggestionUseCase
         )
         super.init(nibName: nil, bundle: nil)
     }

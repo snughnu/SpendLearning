@@ -22,22 +22,26 @@ final class NewExpenseViewModel {
     // MARK: - Private
     private let expenseUseCase: ExpenseUseCaseProtocol
     private let categoryUseCase: CategoryUseCaseProtocol
-    private let categoryPredictor: CategoryPredictor
+    private let categorySuggestionUseCase: CategorySuggestionUseCaseProtocol
     private let date: Date
     private var amount: Int = 0
     private var memo: String = ""
     private let editingExpense: Expense?
+    /// 추천할 근거가 없을 때 되돌아갈, 화면을 처음 열었을 때의 카테고리
+    private let prefillCategory: Category?
 
     /// 사용자가 카테고리를 직접 고른 뒤에는 메모 기반 추천으로 덮어쓰지 않는다.
     private var isCategoryManuallySelected: Bool
     private let memoSubject = PassthroughSubject<String, Never>()
     private var cancellables = Set<AnyCancellable>()
+    /// 메모가 바뀌면 이전 메모의 추천 결과가 늦게 도착해도 반영하지 않도록 취소한다.
+    private var suggestionTask: Task<Void, Never>?
 
     // MARK: - Init
     init(
         expenseUseCase: ExpenseUseCaseProtocol,
         categoryUseCase: CategoryUseCaseProtocol,
-        categoryPredictor: CategoryPredictor,
+        categorySuggestionUseCase: CategorySuggestionUseCaseProtocol,
         date: Date,
         editingExpense: Expense? = nil,
         prefillCategory: Category? = nil,
@@ -45,9 +49,10 @@ final class NewExpenseViewModel {
     ) {
         self.expenseUseCase = expenseUseCase
         self.categoryUseCase = categoryUseCase
-        self.categoryPredictor = categoryPredictor
+        self.categorySuggestionUseCase = categorySuggestionUseCase
         self.date = date
         self.editingExpense = editingExpense
+        self.prefillCategory = prefillCategory
 
         if let expense = editingExpense {
             self.amount = expense.amount
@@ -74,6 +79,7 @@ final class NewExpenseViewModel {
 
     func didSelectCategory(_ category: Category) {
         isCategoryManuallySelected = true
+        suggestionTask?.cancel()
         selectedCategory = category
     }
 
@@ -117,24 +123,36 @@ private extension NewExpenseViewModel {
     }
 
     func suggestCategory(for memo: String) {
-        guard !isCategoryManuallySelected, !memo.isEmpty, !categories.isEmpty else { return }
+        suggestionTask?.cancel()
+        guard !isCategoryManuallySelected else { return }
+        guard !memo.isEmpty else {
+            applySuggestion(nil)
+            return
+        }
 
-        let prediction = categoryPredictor.predict(memo: memo)
-        // 예측 라벨과 같은 이름의 카테고리가 없으면 기본 카테고리로 폴백
-        let suggested = categories.first { $0.name == prediction.category }
-            ?? categories.first { !$0.isDeletable }
+        let useCase = categorySuggestionUseCase
+        suggestionTask = Task { [weak self] in
+            let suggested = await useCase.suggestCategory(for: memo)
+            guard !Task.isCancelled else { return }
+            self?.applySuggestion(suggested)
+        }
+    }
 
-        guard let suggested, suggested.id != selectedCategory?.id else { return }
-        selectedCategory = suggested
+    /// 추천이 없으면(메모를 지웠거나 근거 부족) 이전 추천을 남기지 않고 처음 카테고리로 되돌린다.
+    func applySuggestion(_ suggested: Category?) {
+        guard !isCategoryManuallySelected,
+              let next = suggested ?? prefillCategory,
+              next.id != selectedCategory?.id else { return }
+        selectedCategory = next
     }
 
     /// 사용자가 확인하고 저장한 (메모, 카테고리)만 학습에 반영
     func learnConfirmedCategory(_ category: Category) {
         let memo = memo.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !memo.isEmpty else { return }
-        let predictor = categoryPredictor
+        let useCase = categorySuggestionUseCase
         Task {
-            try? await predictor.update(memo: memo, confirmedCategory: category.name)
+            await useCase.learn(memo: memo, category: category)
         }
     }
 }

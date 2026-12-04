@@ -36,6 +36,25 @@ final class StubCategoryUseCaseForNewExpense: CategoryUseCaseProtocol {
     func reorderCategories(_ categories: [Category]) async throws {}
 }
 
+final class StubCategorySuggestionUseCase: CategorySuggestionUseCaseProtocol {
+    /// 메모별 추천 결과. 없는 메모는 nil(추천 없음).
+    var suggestions: [String: Category] = [:]
+    private(set) var learned: [(memo: String, category: Category)] = []
+    private(set) var resetLearningCallCount = 0
+
+    func prepare() async {}
+
+    func suggestCategory(for memo: String) async -> Category? { suggestions[memo] }
+
+    func learn(memo: String, category: Category) async {
+        learned.append((memo, category))
+    }
+
+    func resetLearning() async throws {
+        resetLearningCallCount += 1
+    }
+}
+
 @Suite("NewExpenseViewModel")
 @MainActor
 struct NewExpenseViewModelTests {
@@ -46,7 +65,7 @@ struct NewExpenseViewModelTests {
         let sut = NewExpenseViewModel(
             expenseUseCase: spy,
             categoryUseCase: StubCategoryUseCaseForNewExpense(),
-            categoryPredictor: CategoryPredictor(),
+            categorySuggestionUseCase: StubCategorySuggestionUseCase(),
             date: Date()
         )
         sut.didSelectCategory(Category(name: "식비", emoji: "🍚"))
@@ -65,7 +84,7 @@ struct NewExpenseViewModelTests {
         let sut = NewExpenseViewModel(
             expenseUseCase: spy,
             categoryUseCase: StubCategoryUseCaseForNewExpense(),
-            categoryPredictor: CategoryPredictor(),
+            categorySuggestionUseCase: StubCategorySuggestionUseCase(),
             date: Date(),
             editingExpense: editing
         )
@@ -85,7 +104,7 @@ struct NewExpenseViewModelTests {
         let sut = NewExpenseViewModel(
             expenseUseCase: SpyExpenseUseCase(),
             categoryUseCase: StubCategoryUseCaseForNewExpense(),
-            categoryPredictor: CategoryPredictor(),
+            categorySuggestionUseCase: StubCategorySuggestionUseCase(),
             date: Date(),
             editingExpense: editing
         )
@@ -101,7 +120,7 @@ struct NewExpenseViewModelTests {
         let sut = NewExpenseViewModel(
             expenseUseCase: SpyExpenseUseCase(),
             categoryUseCase: stub,
-            categoryPredictor: CategoryPredictor(),
+            categorySuggestionUseCase: StubCategorySuggestionUseCase(),
             date: Date()
         )
 
@@ -112,18 +131,21 @@ struct NewExpenseViewModelTests {
 
     // MARK: - 카테고리 추천
 
-    // 테스트 타깃은 호스트 앱 없이 실행돼 번들에 모델이 없으므로 CategoryPredictor는 항상 "기타"를 반환한다.
-    // 모델이 로드되더라도 categories에 [식비, 기타]만 두면 "스타벅스" 추천은 기타로 폴백되므로 결과가 같다.
     private let food = Category(name: "식비", emoji: "🍚")
+    private let cafe = Category(name: "카페/간식", emoji: "☕️")
     private let etc = Category(name: "기타", emoji: "📦", isDeletable: false)
 
-    private func makeSuggestionSUT(editingExpense: Expense? = nil) async -> NewExpenseViewModel {
+    private func makeSuggestionSUT(
+        editingExpense: Expense? = nil,
+        suggestion: StubCategorySuggestionUseCase = StubCategorySuggestionUseCase()
+    ) async -> NewExpenseViewModel {
         let stub = StubCategoryUseCaseForNewExpense()
-        stub.stubbedCategories = [food, etc]
+        stub.stubbedCategories = [food, cafe, etc]
+        suggestion.suggestions["스타벅스"] = cafe
         let sut = NewExpenseViewModel(
             expenseUseCase: SpyExpenseUseCase(),
             categoryUseCase: stub,
-            categoryPredictor: CategoryPredictor(),
+            categorySuggestionUseCase: suggestion,
             date: Date(),
             editingExpense: editingExpense,
             prefillCategory: food,
@@ -137,14 +159,71 @@ struct NewExpenseViewModelTests {
         try? await Task.sleep(for: .milliseconds(100))
     }
 
+    /// 다른 테스트와 병렬로 돌 때 메인 액터가 바쁠 수 있어, 고정 대기 대신 조건을 만족할 때까지(최대 2초) 기다린다.
+    private func waitUntil(_ condition: () -> Bool) async {
+        for _ in 0..<100 where !condition() {
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+    }
+
     @Test("메모 입력 후 디바운스가 지나면 추천 카테고리로 바뀐다")
     func memoInputSuggestsCategory() async {
         let sut = await makeSuggestionSUT()
 
         sut.didInputMemo("스타벅스")
+        await waitUntil { sut.selectedCategory?.id == cafe.id }
+
+        #expect(sut.selectedCategory?.id == cafe.id)
+    }
+
+    @Test("추천이 없는 메모로 바꾸면 처음 카테고리로 되돌린다")
+    func noSuggestionRevertsToPrefill() async {
+        let sut = await makeSuggestionSUT()
+        sut.didInputMemo("스타벅스")
+        await waitUntil { sut.selectedCategory?.id == cafe.id }
+        #expect(sut.selectedCategory?.id == cafe.id)
+
+        sut.didInputMemo("알 수 없는 메모")
+        await waitUntil { sut.selectedCategory?.id == food.id }
+
+        #expect(sut.selectedCategory?.id == food.id)
+    }
+
+    @Test("메모를 지우면 처음 카테고리로 되돌린다")
+    func clearingMemoRevertsToPrefill() async {
+        let sut = await makeSuggestionSUT()
+        sut.didInputMemo("스타벅스")
         await waitForDebounce()
 
-        #expect(sut.selectedCategory?.id == etc.id)
+        sut.didInputMemo("")
+        await waitForDebounce()
+
+        #expect(sut.selectedCategory?.id == food.id)
+    }
+
+    @Test("메모를 입력하고 저장하면 확정한 카테고리로 학습한다")
+    func saveLearnsConfirmedCategory() async {
+        let suggestion = StubCategorySuggestionUseCase()
+        let sut = await makeSuggestionSUT(suggestion: suggestion)
+        sut.didInputMemo(" 스타벅스 ")
+        sut.didSelectCategory(food)
+
+        await sut.didSaveExpense()
+        await waitForDebounce()
+
+        #expect(suggestion.learned.map(\.memo) == ["스타벅스"])
+        #expect(suggestion.learned.first?.category.id == food.id)
+    }
+
+    @Test("메모 없이 저장하면 학습하지 않는다")
+    func saveWithoutMemoDoesNotLearn() async {
+        let suggestion = StubCategorySuggestionUseCase()
+        let sut = await makeSuggestionSUT(suggestion: suggestion)
+
+        await sut.didSaveExpense()
+        await waitForDebounce()
+
+        #expect(suggestion.learned.isEmpty)
     }
 
     @Test("카테고리를 직접 고른 뒤에는 메모를 입력해도 추천으로 덮어쓰지 않는다")

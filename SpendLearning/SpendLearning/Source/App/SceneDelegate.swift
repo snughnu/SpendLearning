@@ -46,14 +46,23 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         let expenseRepository = SwiftDataExpenseRepository(modelContext: modelContext, categoryRepository: categoryRepository)
         let expenseUseCase = ExpenseUseCase(repository: expenseRepository)
 
-        // 소비 탭(추천/학습)과 설정 탭(초기화)이 같은 모델 사본을 쓰도록 하나의 인스턴스를 공유한다.
-        let categoryPredictor = CategoryPredictor()
+        let categorySuggestionUseCase = CategorySuggestionUseCase(
+            exampleRepository: SwiftDataCategoryExampleRepository(modelContext: modelContext),
+            categoryRepository: categoryRepository,
+            expenseRepository: expenseRepository,
+            textEmbedding: NLContextualTextEmbedding()
+        )
+        // 임베딩 모델 다운로드·시드 적재는 오래 걸릴 수 있어 화면 구성을 막지 않고 진행한다.
+        // 준비가 끝나기 전에는 학습한 메모의 완전 일치로만 추천한다.
+        Task {
+            await categorySuggestionUseCase.prepare()
+        }
 
         let homeViewModel = HomeViewModel(expenseUseCase: expenseUseCase)
         let homeViewController = HomeViewController(
             viewModel: homeViewModel,
             categoryUseCase: categoryUseCase,
-            categoryPredictor: categoryPredictor
+            categorySuggestionUseCase: categorySuggestionUseCase
         )
         homeViewController.tabBarItem = UITabBarItem(
             title: "소비",
@@ -64,7 +73,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         let settingsViewController = SettingsViewController(
             categoryUseCase: categoryUseCase,
             expenseUseCase: expenseUseCase,
-            categoryPredictor: categoryPredictor
+            categorySuggestionUseCase: categorySuggestionUseCase
         )
         settingsViewController.tabBarItem = UITabBarItem(
             title: "설정",
