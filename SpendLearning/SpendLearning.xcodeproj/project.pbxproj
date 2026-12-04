@@ -33,6 +33,8 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Source/Data/Predictors/CategoryPredictor.swift,
+				Source/Domain/Classifiers/KNNCategoryClassifier.swift,
+				Source/Domain/Entities/Category/CategoryExample.swift,
 				Source/Domain/Entities/Expense/CalendarDay.swift,
 				Source/Domain/Entities/Expense/Category.swift,
 				Source/Domain/Entities/Expense/Expense.swift,
