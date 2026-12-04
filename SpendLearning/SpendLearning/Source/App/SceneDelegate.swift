@@ -18,6 +18,18 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window = UIWindow(windowScene: windowScene)
         window?.rootViewController = makeTabBarController()
         window?.makeKeyAndVisible()
+
+        removeLegacyCategoryClassifier()
+    }
+
+    /// v1.x의 자모 벡터 kNN 모델은 온디바이스 학습을 위해 Application Support에 사본을 두었다.
+    /// v2부터 쓰지 않으므로 남아 있으면 지운다. (학습분은 기존 지출 기록 가져오기로 대체)
+    private func removeLegacyCategoryClassifier() {
+        let fileManager = FileManager.default
+        guard let supportDirectory = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return }
+        let legacyModelURL = supportDirectory.appendingPathComponent("CategoryClassifier.mlmodelc")
+        guard fileManager.fileExists(atPath: legacyModelURL.path) else { return }
+        try? fileManager.removeItem(at: legacyModelURL)
     }
 
     private func makeTabBarController() -> UITabBarController {

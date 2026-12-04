@@ -36,7 +36,6 @@
 				Source/Data/Models/CategoryModel.swift,
 				Source/Data/Models/ExpenseModel.swift,
 				Source/Data/Models/SpendLearningSchema.swift,
-				Source/Data/Predictors/CategoryPredictor.swift,
 				Source/Data/Repositories/SwiftDataCategoryExampleRepository.swift,
 				Source/Domain/Classifiers/KNNCategoryClassifier.swift,
 				Source/Domain/Entities/Category/CategoryExample.swift,
