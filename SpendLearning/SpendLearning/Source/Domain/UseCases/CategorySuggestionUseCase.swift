@@ -37,12 +37,15 @@ final class CategorySuggestionUseCase: CategorySuggestionUseCaseProtocol {
         // 카테고리 삭제/초기화는 CategoryUseCase가 하므로, 남은 예시는 여기서 정리한다.
         try? await exampleRepository.deleteExamples(notIn: Set(categories.map(\.id)))
 
+        // 시드는 카테고리 이름으로 연결하므로, 사용자가 이름을 바꾸기 전에 임베딩 성공 여부와 관계없이 먼저 연결해 둔다.
+        await seedExamplesIfNeeded(categories: categories)
+
         // 임베딩을 쓸 수 없으면(미지원, 다운로드 실패) 완전 일치만으로 추천하고 다음 실행 때 다시 시도한다.
         guard (try? await textEmbedding.prepare()) != nil,
               let modelIdentifier = await textEmbedding.modelIdentifier else { return }
 
+        // 벡터 없이 저장된 시드·학습 예시와, 다른 모델로 만든 예시의 벡터를 채운다.
         await reembedOutdatedExamples(modelIdentifier: modelIdentifier)
-        await seedExamplesIfNeeded(categories: categories, modelIdentifier: modelIdentifier)
         await importExpenseHistoryIfNeeded(categories: categories, modelIdentifier: modelIdentifier)
     }
 
@@ -111,19 +114,19 @@ private extension CategorySuggestionUseCase {
         try? await exampleRepository.updateVectors(vectors, modelIdentifier: modelIdentifier)
     }
 
-    /// 번들 시드를 기본 카테고리 이름으로 ID에 매핑해 저장한다. 이름이 바뀌었거나 삭제된 카테고리의 시드는 건너뛴다.
-    func seedExamplesIfNeeded(categories: [Category], modelIdentifier: String) async {
+    /// 번들 시드를 기본 카테고리 이름으로 ID에 매핑해 벡터 없이 저장한다. 벡터는 이어지는 재임베딩에서 채운다.
+    /// 이름이 바뀌었거나 삭제된 카테고리의 시드는 건너뛴다.
+    /// 벡터가 빈 시드는 kNN에서 제외되고, 시드는 완전 일치에 쓰이지 않으므로 그동안 잘못 추천되지 않는다.
+    func seedExamplesIfNeeded(categories: [Category]) async {
         guard (try? await exampleRepository.hasSeedExamples()) == false,
               let entries = try? exampleRepository.loadSeedEntries() else { return }
 
         let categoryIDByName = Dictionary(categories.map { ($0.name, $0.id) }, uniquingKeysWith: { first, _ in first })
-        var examples: [CategoryExample] = []
-        for entry in entries {
-            guard let categoryID = categoryIDByName[entry.categoryName],
-                  let vector = try? await textEmbedding.embed(entry.memo) else { continue }
-            examples.append(CategoryExample(memo: entry.memo, categoryID: categoryID, vector: vector, source: .seed))
+        let examples = entries.compactMap { entry -> CategoryExample? in
+            guard let categoryID = categoryIDByName[entry.categoryName] else { return nil }
+            return CategoryExample(memo: entry.memo, categoryID: categoryID, vector: [], source: .seed)
         }
-        try? await exampleRepository.upsert(examples, modelIdentifier: modelIdentifier)
+        try? await exampleRepository.upsert(examples, modelIdentifier: Self.missingVectorModelIdentifier)
     }
 
     /// 업데이트 직후 한 번, 이미 기록된 지출(메모 + 카테고리)을 사용자 예시로 가져온다.

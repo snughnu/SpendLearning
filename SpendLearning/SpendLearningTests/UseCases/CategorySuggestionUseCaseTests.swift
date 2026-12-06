@@ -224,7 +224,7 @@ struct CategorySuggestionUseCaseTests {
         #expect(try await examples(sut, source: .user).isEmpty)
     }
 
-    @Test("임베딩을 준비하지 못하면 시드와 지출 가져오기를 미루고, 삭제된 카테고리 정리만 한다")
+    @Test("임베딩을 준비하지 못해도 시드는 벡터 없이 카테고리에 연결하고, 지출 가져오기는 미룬다")
     func prepareWithoutEmbedding() async throws {
         let sut = try makeSUT(failsToPrepare: true)
         sut.expenseRepository.expenses = [Expense(date: Date(), category: food, memo: "점심", amount: 1)]
@@ -235,8 +235,37 @@ struct CategorySuggestionUseCaseTests {
 
         await sut.useCase.prepare()
 
-        #expect(try await examples(sut).isEmpty)
+        let seeds = try await examples(sut, source: .seed)
+        #expect(Set(seeds.map(\.memo)) == ["김치찌개", "라떼"])
+        #expect(seeds.allSatisfy { $0.vector.isEmpty })
+        #expect(try await examples(sut, source: .user).isEmpty)
         #expect(sut.exampleRepository.isExpenseHistoryImported == false)
+        #expect(await sut.useCase.suggestCategory(for: "김치찌개") == nil)
+    }
+
+    @Test("임베딩 실패 후 기본 카테고리 이름을 바꿔도, 다음 prepare에서 시드가 그 카테고리에 벡터와 함께 남는다")
+    func seedsSurviveRenameAfterEmbeddingFailure() async throws {
+        let sut = try makeSUT(failsToPrepare: true)
+        await sut.useCase.prepare()
+
+        // 오프라인 첫 실행 뒤 사용자가 "식비"를 "밥값"으로 변경
+        let renamed = Category(id: food.id, name: "밥값", emoji: food.emoji)
+        sut.categoryRepository.categories = [renamed, cafe, etc]
+
+        // 다음 실행: 같은 저장소, 다운로드 성공
+        let nextLaunch = CategorySuggestionUseCase(
+            exampleRepository: sut.exampleRepository,
+            categoryRepository: sut.categoryRepository,
+            expenseRepository: sut.expenseRepository,
+            textEmbedding: FakeTextEmbedding(vectors: vectors),
+            classifier: KNNCategoryClassifier(k: 3, minimumSimilarity: 0.8)
+        )
+        await nextLaunch.prepare()
+
+        let seeds = try await examples(sut, source: .seed)
+        #expect(seeds.first { $0.memo == "김치찌개" }?.categoryID == renamed.id)
+        #expect(seeds.first { $0.memo == "김치찌개" }?.vector == [1, 0])
+        #expect(await nextLaunch.suggestCategory(for: "점심")?.name == "밥값")
     }
 
     // MARK: - suggest
