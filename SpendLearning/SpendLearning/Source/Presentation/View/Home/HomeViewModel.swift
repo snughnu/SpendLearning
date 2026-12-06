@@ -22,16 +22,23 @@ final class HomeViewModel {
     @Published private(set) var calendarWeekCount: Int = 6
 
     let expenseUseCase: ExpenseUseCaseProtocol
+    private let categoryUseCase: CategoryUseCaseProtocol
 
     // MARK: - Init
-    init(expenseUseCase: ExpenseUseCaseProtocol) {
+    init(expenseUseCase: ExpenseUseCaseProtocol, categoryUseCase: CategoryUseCaseProtocol) {
         let now = Date()
         let calendar = Calendar.current
         self.currentYear = calendar.component(.year, from: now)
         self.currentMonth = calendar.component(.month, from: now)
         self.selectedDate = calendar.startOfDay(for: now)
         self.expenseUseCase = expenseUseCase
+        self.categoryUseCase = categoryUseCase
         updateCalendar()
+    }
+
+    /// 새 지출 입력 화면을 처음 열 때 선택해 둘 기본(삭제 불가) 카테고리
+    func fetchDefaultCategory() async -> Category? {
+        try? await categoryUseCase.fetchCategories().first { !$0.isDeletable }
     }
 
     // MARK: - Input

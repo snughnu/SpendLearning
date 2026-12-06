@@ -6,54 +6,30 @@
 //
 
 import UIKit
-import SwiftData
 
 class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
     var window: UIWindow?
 
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
-        guard let windowScene = (scene as? UIWindowScene) else { return }
+        guard let windowScene = (scene as? UIWindowScene),
+              let appDelegate = UIApplication.shared.delegate as? AppDelegate else { return }
 
         window = UIWindow(windowScene: windowScene)
-        window?.rootViewController = makeTabBarController()
+        window?.rootViewController = makeTabBarController(dependencies: appDelegate.dependencies)
         window?.makeKeyAndVisible()
     }
 
-    private func makeTabBarController() -> UITabBarController {
-        let schema = Schema(versionedSchema: SpendLearningSchemaV2.self)
-        let container: ModelContainer
-        do {
-            container = try ModelContainer(
-                for: schema,
-                migrationPlan: SpendLearningMigrationPlan.self
-            )
-        } catch {
-            // SwiftData 마이그레이션 실패 시 메모리 전용 스토어로 폴백
-            // 스키마 변경 후 이 로그가 찍히면 SpendLearningSchema의 버전 정의와 MigrationPlan 단계를 확인
-            print("⚠️ ModelContainer 생성 실패, 메모리 전용으로 폴백: \(error)")
-            container = try! ModelContainer(
-                for: schema,
-                configurations: ModelConfiguration(isStoredInMemoryOnly: true)
-            )
-        }
-        let modelContext = ModelContext(container)
+    private func makeTabBarController(dependencies: AppDependencies) -> UITabBarController {
+        let categoryUseCase = dependencies.categoryUseCase
+        let expenseUseCase = dependencies.expenseUseCase
+        let categorySuggestionUseCase = dependencies.categorySuggestionUseCase
 
-        let categoryRepository = SwiftDataCategoryRepository(modelContext: modelContext)
-        let categoryUseCase = CategoryUseCase(repository: categoryRepository)
-
-//        let expenseRepository = MockExpenseRepository()
-        let expenseRepository = SwiftDataExpenseRepository(modelContext: modelContext, categoryRepository: categoryRepository)
-        let expenseUseCase = ExpenseUseCase(repository: expenseRepository)
-
-        // 소비 탭(추천/학습)과 설정 탭(초기화)이 같은 모델 사본을 쓰도록 하나의 인스턴스를 공유한다.
-        let categoryPredictor = CategoryPredictor()
-
-        let homeViewModel = HomeViewModel(expenseUseCase: expenseUseCase)
+        let homeViewModel = HomeViewModel(expenseUseCase: expenseUseCase, categoryUseCase: categoryUseCase)
         let homeViewController = HomeViewController(
             viewModel: homeViewModel,
             categoryUseCase: categoryUseCase,
-            categoryPredictor: categoryPredictor
+            categorySuggestionUseCase: categorySuggestionUseCase
         )
         homeViewController.tabBarItem = UITabBarItem(
             title: "소비",
@@ -64,7 +40,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         let settingsViewController = SettingsViewController(
             categoryUseCase: categoryUseCase,
             expenseUseCase: expenseUseCase,
-            categoryPredictor: categoryPredictor
+            categorySuggestionUseCase: categorySuggestionUseCase
         )
         settingsViewController.tabBarItem = UITabBarItem(
             title: "설정",

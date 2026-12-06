@@ -20,7 +20,7 @@ struct SettingsViewModelTests {
         let sut = SettingsViewModel(
             categoryUseCase: stub,
             expenseUseCase: StubExpenseUseCaseForSettings(),
-            categoryPredictor: CategoryPredictor()
+            categorySuggestionUseCase: StubCategorySuggestionUseCase()
         )
 
         await sut.loadCategories()
@@ -35,7 +35,7 @@ struct SettingsViewModelTests {
         let sut = SettingsViewModel(
             categoryUseCase: stub,
             expenseUseCase: StubExpenseUseCaseForSettings(),
-            categoryPredictor: CategoryPredictor()
+            categorySuggestionUseCase: StubCategorySuggestionUseCase()
         )
         stub.stubbedCategories = [Category(name: "카페", emoji: "☕️")]
 
@@ -53,7 +53,7 @@ struct SettingsViewModelTests {
         let sut = SettingsViewModel(
             categoryUseCase: stub,
             expenseUseCase: StubExpenseUseCaseForSettings(),
-            categoryPredictor: CategoryPredictor()
+            categorySuggestionUseCase: StubCategorySuggestionUseCase()
         )
 
         await sut.updateCategory(original, name: "외식", emoji: "🍖")
@@ -69,7 +69,7 @@ struct SettingsViewModelTests {
         let sut = SettingsViewModel(
             categoryUseCase: stub,
             expenseUseCase: StubExpenseUseCaseForSettings(),
-            categoryPredictor: CategoryPredictor()
+            categorySuggestionUseCase: StubCategorySuggestionUseCase()
         )
         await sut.loadCategories()
 
@@ -85,7 +85,7 @@ struct SettingsViewModelTests {
         let sut = SettingsViewModel(
             categoryUseCase: stub,
             expenseUseCase: StubExpenseUseCaseForSettings(),
-            categoryPredictor: CategoryPredictor()
+            categorySuggestionUseCase: StubCategorySuggestionUseCase()
         )
         stub.stubbedCategories = [
             Category(name: "식비", emoji: "🍚"),
@@ -106,7 +106,7 @@ struct SettingsViewModelTests {
         let sut = SettingsViewModel(
             categoryUseCase: stub,
             expenseUseCase: StubExpenseUseCaseForSettings(),
-            categoryPredictor: CategoryPredictor()
+            categorySuggestionUseCase: StubCategorySuggestionUseCase()
         )
 
         await sut.reorderCategories([first, second])
@@ -122,7 +122,7 @@ struct SettingsViewModelTests {
         let sut = SettingsViewModel(
             categoryUseCase: stub,
             expenseUseCase: StubExpenseUseCaseForSettings(),
-            categoryPredictor: CategoryPredictor()
+            categorySuggestionUseCase: StubCategorySuggestionUseCase()
         )
 
         await sut.loadCategories()
@@ -138,7 +138,7 @@ struct SettingsViewModelTests {
         let sut = SettingsViewModel(
             categoryUseCase: stub,
             expenseUseCase: StubExpenseUseCaseForSettings(),
-            categoryPredictor: CategoryPredictor()
+            categorySuggestionUseCase: StubCategorySuggestionUseCase()
         )
         await sut.loadCategories()
 
@@ -148,6 +148,20 @@ struct SettingsViewModelTests {
         #expect(sut.saveError != nil)
         #expect(sut.categories.count == 1)
         #expect(sut.categories.first?.id == existing.id)
+    }
+
+    @Test("전체 초기화 시 카테고리 학습 데이터도 초기화한다")
+    func resetAllDataResetsLearning() async {
+        let suggestion = StubCategorySuggestionUseCase()
+        let sut = SettingsViewModel(
+            categoryUseCase: StubCategoryUseCase(),
+            expenseUseCase: StubExpenseUseCaseForSettings(),
+            categorySuggestionUseCase: suggestion
+        )
+
+        await sut.resetAllData()
+
+        #expect(suggestion.resetLearningCallCount == 1)
     }
 }
 

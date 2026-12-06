@@ -46,12 +46,12 @@ enum SpendLearningSchemaV1: VersionedSchema {
 
 // MARK: - V2
 
-/// 현재 스키마
+/// 현재 스키마 (앱 v2.0)
 enum SpendLearningSchemaV2: VersionedSchema {
     static var versionIdentifier: Schema.Version { Schema.Version(2, 0, 0) }
 
     static var models: [any PersistentModel.Type] {
-        [ExpenseModel.self, CategoryModel.self]
+        [ExpenseModel.self, CategoryModel.self, CategoryExampleModel.self]
     }
 }
 

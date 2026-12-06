@@ -10,10 +10,12 @@ import UIKit
 @main
 class AppDelegate: UIResponder, UIApplicationDelegate {
 
-
+    /// 앱 전체에서 공유하는 의존성. 장면은 이것을 받아 화면만 구성한다.
+    private(set) var dependencies: AppDependencies!
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        // Override point for customization after application launch.
+        dependencies = AppDependencies()
+        dependencies.start()
         return true
     }
 

@@ -53,7 +53,7 @@ final class HomeViewController: UIViewController {
     // MARK: - Properties
     private let viewModel: HomeViewModel
     private let categoryUseCase: CategoryUseCaseProtocol
-    private let categoryPredictor: CategoryPredictor
+    private let categorySuggestionUseCase: CategorySuggestionUseCaseProtocol
     private var cancellables = Set<AnyCancellable>()
     private let expenseDateFormatter: DateFormatter = {
         let formatter = DateFormatter()
@@ -66,11 +66,11 @@ final class HomeViewController: UIViewController {
     init(
         viewModel: HomeViewModel,
         categoryUseCase: CategoryUseCaseProtocol,
-        categoryPredictor: CategoryPredictor
+        categorySuggestionUseCase: CategorySuggestionUseCaseProtocol
     ) {
         self.viewModel = viewModel
         self.categoryUseCase = categoryUseCase
-        self.categoryPredictor = categoryPredictor
+        self.categorySuggestionUseCase = categorySuggestionUseCase
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -459,15 +459,12 @@ private extension HomeViewController {
 
     func presentAddExpense(expense: Expense? = nil) {
         Task {
-            var defaultCategory: Category? = nil
-            if expense == nil {
-                defaultCategory = try? await categoryUseCase.fetchCategories().first { !$0.isDeletable }
-            }
+            let defaultCategory = expense == nil ? await viewModel.fetchDefaultCategory() : nil
 
             let newExpenseViewModel = NewExpenseViewModel(
                 expenseUseCase: viewModel.expenseUseCase,
                 categoryUseCase: categoryUseCase,
-                categoryPredictor: categoryPredictor,
+                categorySuggestionUseCase: categorySuggestionUseCase,
                 date: viewModel.selectedDate,
                 editingExpense: expense,
                 prefillCategory: defaultCategory

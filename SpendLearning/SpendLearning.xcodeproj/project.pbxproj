@@ -32,12 +32,22 @@
 		BCB415242FF52E7D00C9CABD /* Exceptions for "SpendLearning" folder in "SpendLearningTests" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
-				Source/Data/Predictors/CategoryPredictor.swift,
+				Source/Data/Models/CategoryExampleModel.swift,
+				Source/Data/Models/CategoryModel.swift,
+				Source/Data/Models/ExpenseModel.swift,
+				Source/Data/Models/SpendLearningSchema.swift,
+				Source/Data/Repositories/SwiftDataCategoryExampleRepository.swift,
+				Source/Domain/Classifiers/KNNCategoryClassifier.swift,
+				Source/Domain/Entities/Category/CategoryExample.swift,
 				Source/Domain/Entities/Expense/CalendarDay.swift,
 				Source/Domain/Entities/Expense/Category.swift,
 				Source/Domain/Entities/Expense/Expense.swift,
+				Source/Domain/Repositories/CategoryExampleRepositoryProtocol.swift,
 				Source/Domain/Repositories/CategoryRepositoryProtocol.swift,
 				Source/Domain/Repositories/ExpenseRepositoryProtocol.swift,
+				Source/Domain/Services/TextEmbeddingProtocol.swift,
+				Source/Domain/UseCases/CategorySuggestionUseCase.swift,
+				Source/Domain/UseCases/CategorySuggestionUseCaseProtocol.swift,
 				Source/Domain/UseCases/CategoryUseCase.swift,
 				Source/Domain/UseCases/CategoryUseCaseProtocol.swift,
 				Source/Domain/UseCases/ExpenseUseCase.swift,
